@@ -1,0 +1,85 @@
+# =============================================================================
+# Wunder Challenge – LOB Prediction Configuration
+# =============================================================================
+
+data:
+  # ── UPDATE THESE PATHS to point to your local data ──
+  train_path: "data/train.parquet"       # or .csv / .npy
+  test_path:  "data/test.parquet"
+  # Expected shapes per sequence:
+  #   features : (seq_len, n_features)  e.g. (99, 32)
+  #   targets  : (n_targets,)           e.g. (2,)  -> t0, t1
+  n_features: 32
+  seq_len: 99           # number of historical LOB states used for context
+  n_targets: 2          # t0 and t1
+  warmup_states: 99     # first states used to infer regime (not predicted)
+
+features:
+  # Temporal statistics computed over the 99‑state window
+  temporal_stats:
+    - mean
+    - std
+    - min
+    - max
+    - skew
+    - kurtosis
+    - linear_slope
+  # Rolling‑window sizes for additional features
+  rolling_windows: [5, 10, 20, 50]
+  # Whether to include raw last‑state features as‑is
+  include_raw_last: true
+  # Z‑score normalisation per sequence
+  normalize: true
+
+lightgbm:
+  n_estimators: 2000
+  learning_rate: 0.01
+  max_depth: 8
+  num_leaves: 63
+  feature_fraction: 0.7
+  bagging_fraction: 0.8
+  bagging_freq: 5
+  reg_alpha: 0.1
+  reg_lambda: 1.0
+  min_child_samples: 50
+  early_stopping_rounds: 100
+  verbose: -1
+  n_jobs: -1
+
+deeplob:
+  # Architecture
+  conv_filters: [32, 32, 32]
+  inception_filters: 64
+  lstm_hidden: 64
+  lstm_layers: 2
+  dropout: 0.2
+  # Training
+  batch_size: 256
+  epochs: 100
+  learning_rate: 0.0001
+  weight_decay: 0.0001
+  scheduler_patience: 5
+  scheduler_factor: 0.5
+  early_stopping_patience: 10
+  # Inference
+  use_gpu_for_training: true    # will auto‑fallback to CPU
+  force_cpu_inference: true
+
+ensemble:
+  method: "weighted_average"    # weighted_average | stacking
+  # Weights optimised on validation set; initial guess:
+  weights:
+    lightgbm: 0.5
+    deeplob: 0.5
+  stacking_meta_model: "ridge"  # ridge | linear
+
+validation:
+  # Temporal split – no random shuffle!
+  train_ratio: 0.8
+  # Number of folds for time‑series cross‑validation
+  n_splits: 5
+
+submission:
+  output_dir: "submission"
+  zip_name: "submission.zip"
+  max_inference_seconds: 5
